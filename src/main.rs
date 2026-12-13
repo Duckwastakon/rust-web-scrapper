@@ -19,11 +19,12 @@ pub async fn scrape_url(url: &str) -> Result<String, reqwest::Error> {
     Ok(page_html)
 }
 
-pub fn get_title(document: Html) -> Option<String> {
+pub fn get_title(document: Html) -> String {
     let selector = Selector::parse("h1").unwrap();
-    let gotten_title = document.select(&selector).next().unwrap();
+    let gotten_title = document.select(&selector).next();
 
-    let title = gotten_title.text().collect::<String>().trim().to_string();
-
-    Some(title)
+    match gotten_title {
+        Some(x) => x.text().collect::<String>().trim().to_string(),
+        None => "null".to_string(),
+    }
 }
