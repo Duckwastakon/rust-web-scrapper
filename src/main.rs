@@ -1,15 +1,29 @@
+use scraper::{Html, Selector};
+
 #[tokio::main]
 async fn main() -> Result<(), reqwest::Error> {
-    scrape_url("https://books.toscrape.com/").await?;
+    let html =
+        scrape_url("https://quotes.toscrape.com/")
+            .await?;
+    let document = Html::parse_document(&html);
+
+    let title = get_title(document);
+    println!("book title: {:?}", title);
+
     Ok(())
 }
 
 pub async fn scrape_url(url: &str) -> Result<String, reqwest::Error> {
-    let body = reqwest::get(url)
-        .await?
-        .text()
-        .await?;
+    let page_html = reqwest::get(url).await?.text().await?;
 
-    println!("body = {body:?}");
-    Ok(body)
+    Ok(page_html)
+}
+
+pub fn get_title(document: Html) -> Option<String> {
+    let selector = Selector::parse("h1").unwrap();
+    let gotten_title = document.select(&selector).next().unwrap();
+
+    let title = gotten_title.text().collect::<String>().trim().to_string();
+
+    Some(title)
 }
