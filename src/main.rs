@@ -1,4 +1,9 @@
+use std::{
+    fs::File, io::Write, ops::ControlFlow::Continue, path::{self, Path}, result,
+};
+
 use scraper::{Html, Selector};
+use tokio::task::coop::RestoreOnPending;
 
 #[tokio::main]
 async fn main() -> Result<(), reqwest::Error> {
@@ -6,21 +11,21 @@ async fn main() -> Result<(), reqwest::Error> {
     let html = scrape_url(starting_string).await?;
     let document = Html::parse_document(&html);
 
+    let mut book_titles: Vec<String> = Vec::new();
+    let mut book_prices: Vec<i32> = Vec::new();
+
     let links_to_check = get_links(document);
-    println!("{:?}", links_to_check);
 
-    //let title = get_title(document);
-    //println!("book title: {:?}", title);
-
-    for link in links_to_check {
+    /*for link in links_to_check {
         let html = scrape_url([starting_string, link.as_str()].join("").as_str()).await?;
         let document = Html::parse_document(&html);
         let title = get_title(&document);
         let price = find_price(&document);
-        println!("{}", title);
-        println!("{}", price);
-    }
+        book_titles.push(title);
+        book_prices.push(price);
+    }*/
 
+    create_file(book_titles, book_prices);
     Ok(())
 }
 
@@ -42,17 +47,22 @@ pub fn get_title(document: &Html) -> String {
 
 pub fn find_price(document: &Html) -> i32 {
     let selector = Selector::parse("p").unwrap();
-    for found_element in document.select(&selector){
+    for found_element in document.select(&selector) {
         let found_text = found_element.text().collect::<String>();
-        if !found_text.contains("€") && !found_text.contains("$") && !found_text.contains("£") {continue;}
-        println!("{}", found_text);
-        println!("{}", found_text.len());
-        if found_text.len() > 10 {continue;}
-        
-        println!("{}", found_text);
-        //let price_string = found_text.fil
-        let price = found_text.parse::<f64>().unwrap();
-        println!("{}", price);
+        if !found_text.contains("€") && !found_text.contains("$") && !found_text.contains("£") {
+            continue;
+        }
+        if found_text.len() > 10 {
+            continue;
+        }
+
+        let price_string: String = found_text
+            .trim()
+            .chars()
+            .filter(|c| c.is_numeric())
+            .collect();
+        let price_in_cents = price_string.parse::<i32>().unwrap();
+        return price_in_cents;
     }
 
     return -1;
@@ -65,12 +75,34 @@ pub fn get_links(document: Html) -> Vec<String> {
     for found_a in document.select(&selector) {
         match found_a.value().attr("href") {
             Some(x) => {
-                if found_links.contains(&x.to_string()) {continue};
+                if found_links.contains(&x.to_string()) {
+                    continue;
+                };
                 found_links.push(x.to_string());
-            },
-            None => {continue;}
+            }
+            None => {
+                continue;
+            }
         }
-    };
+    }
 
     return found_links;
+}
+
+pub fn create_file(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()> {
+    let mut path_int = 1;
+    while Path::new(
+        &[path_int.to_string(), String::from("txt")]
+            .join(".")
+            .to_string(),
+    )
+    .exists()
+    {
+        path_int += 1;
+    }
+
+    let mut new_file = File::create([path_int.to_string(), String::from("txt")].join("."))?;
+    new_file.write(b"aaa")?;
+    new_file.write(b"ccc")?;
+    Ok(())
 }
