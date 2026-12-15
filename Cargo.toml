@@ -7,3 +7,4 @@ edition = "2024"
 reqwest = { version = "0.13.5" }
 tokio = {version = "1.54.2", features = ["full"]}
 scraper = "0.29.0"
+csv = "1.4.0"

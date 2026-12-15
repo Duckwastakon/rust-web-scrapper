@@ -1,9 +1,6 @@
-use std::{
-    fs::File, io::Write, ops::ControlFlow::Continue, path::{self, Path}, result,
-};
+use std::{fs::File, path::Path};
 
 use scraper::{Html, Selector};
-use tokio::task::coop::RestoreOnPending;
 
 #[tokio::main]
 async fn main() -> Result<(), reqwest::Error> {
@@ -16,16 +13,16 @@ async fn main() -> Result<(), reqwest::Error> {
 
     let links_to_check = get_links(document);
 
-    /*for link in links_to_check {
+    for link in links_to_check {
         let html = scrape_url([starting_string, link.as_str()].join("").as_str()).await?;
         let document = Html::parse_document(&html);
         let title = get_title(&document);
         let price = find_price(&document);
         book_titles.push(title);
         book_prices.push(price);
-    }*/
+    }
 
-    create_file(book_titles, book_prices);
+    let _ = create_file(book_titles, book_prices);
     Ok(())
 }
 
@@ -92,7 +89,7 @@ pub fn get_links(document: Html) -> Vec<String> {
 pub fn create_file(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()> {
     let mut path_int = 1;
     while Path::new(
-        &[path_int.to_string(), String::from("txt")]
+        &[path_int.to_string(), String::from("csv")]
             .join(".")
             .to_string(),
     )
@@ -101,8 +98,17 @@ pub fn create_file(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()>
         path_int += 1;
     }
 
-    let mut new_file = File::create([path_int.to_string(), String::from("txt")].join("."))?;
-    new_file.write(b"aaa")?;
-    new_file.write(b"ccc")?;
+    let new_file = File::create(&[path_int.to_string(), String::from("csv")]
+            .join(".")
+            .to_string())?;
+
+    let mut csv_file = csv::Writer::from_writer(new_file);
+    csv_file.write_record(["Title", "Price"])?;
+
+    for i in 0..titles.len() {
+        csv_file.write_record([&titles[i], &prices[i].to_string()])?;
+    }
+
+    csv_file.flush()?;
     Ok(())
 }
