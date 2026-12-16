@@ -1,9 +1,11 @@
-use std::{fs::File, path::Path};
+use core::error;
+use std::{fs::{File, OpenOptions}, io::{self, Read, Write}, path::Path, result};
 
 use scraper::{Html, Selector};
 
 #[tokio::main]
 async fn main() -> Result<(), reqwest::Error> {
+    create_new_site_scrape();
     let starting_string: &str = "https://books.toscrape.com/";
     let html = scrape_url(starting_string).await?;
     let document = Html::parse_document(&html);
@@ -22,7 +24,9 @@ async fn main() -> Result<(), reqwest::Error> {
         book_prices.push(price);
     }
 
-    let _ = create_file(book_titles, book_prices);
+    if(create_file(book_titles, book_prices)).is_ok() {
+        println!("csv file made succesfully")
+    }
     Ok(())
 }
 
@@ -108,7 +112,54 @@ pub fn create_file(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()>
     for i in 0..titles.len() {
         csv_file.write_record([&titles[i], &prices[i].to_string()])?;
     }
-
-    csv_file.flush()?;
+    
     Ok(())
+}
+
+pub fn create_new_site_scrape() -> std::io::Result<()> {
+    println!("enter new site to scrape");
+    let mut link = String::new();
+    io::stdin().read_line(&mut link).expect("Error from getting site link");
+    if link.len() <= 1 {
+        println!("empty link");
+    }
+    println!("enter div class to look for all products");
+    let mut div_element = String::new();
+    io::stdin().read_line(&mut div_element).expect("Error from getting div element");
+    if div_element.len() <= 1 {
+        println!("empty div, all <a> will be searched");
+    }
+    println!("enter div class to find price");
+    let mut div_price = String::new();
+    io::stdin().read_line(&mut div_price).expect("Error from getting div price");
+    if div_price.len() <= 1 {
+        println!("empty price, will find first currency symbol");
+    }
+    println!("enter div class to find product name");
+    let mut div_name = String::new();
+    io::stdin().read_line(&mut div_name).expect("Error from getting div name");
+    if div_name.len() <= 1 {
+        println!("empty name, will find first <h1> text");
+    }
+    println!("enter nickname for the scraper");
+    let mut nickname = String::new();
+    io::stdin().read_line(&mut nickname).expect("Error from getting div name");
+    if nickname.len() <= 1 {
+        println!("empty nickname, will use full link");
+    }
+    let binding = String::from("scrape_data.txt");
+    let new_path = Path::new(&binding);
+    let mut data_file = get_file(new_path);
+    
+    let line_data = [nickname.trim(), link.trim(), div_element.trim(), div_price.trim(), div_name.trim()].join(",");
+    let _ = writeln!(data_file, "{:}", line_data);
+    println!("new site to scrape has been added");
+    Ok(())
+}
+
+pub fn get_file(file_path: &Path) -> File {
+    if file_path.exists() {
+        return OpenOptions::new().write(true).append(true).open(file_path).expect("file always will exsist");
+    }
+    return File::create(file_path).expect("will always make a new file");
 }
