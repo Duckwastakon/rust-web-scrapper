@@ -1,1 +1,1 @@
-https://books.toscrape.com/?,col-md-9,a,a
+https://books.toscrape.com/,col-md-9,price_color,product_main
