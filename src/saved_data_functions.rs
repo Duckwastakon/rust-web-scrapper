@@ -59,35 +59,10 @@ pub fn _delete_site_scrape() -> std::io::Result<()> {
     Ok(())
 }
 
-pub fn _create_new_site_scrape() {
-    println!("enter new site to scrape");
-    let mut link = String::new();
-    io::stdin().read_line(&mut link).expect("Error from getting site link");
-    if link.len() <= 1 {
-        println!("empty link");
-    }
-    println!("enter div class to look for all products");
-    let mut product_class = String::new();
-    io::stdin().read_line(&mut product_class).expect("Error from getting div element");
-    if product_class.len() <= 1 {
-        println!("empty div, all <a> will be searched");
-    }
-    println!("enter div class to find price");
-    let mut div_price = String::new();
-    io::stdin().read_line(&mut div_price).expect("Error from getting div price");
-    if div_price.len() <= 1 {
-        println!("empty price, will find first currency symbol");
-    }
-    println!("enter div class to find product name");
-    let mut div_name = String::new();
-    io::stdin().read_line(&mut div_name).expect("Error from getting div name");
-    if div_name.len() <= 1 {
-        println!("empty name, will find first <h1> text");
-    }
-
+pub fn create_new_site_scrape(link: String, container_class: String, name_class: String, price_class: String) {
     let mut data_file = get_data_file();
 
-    let line_data = [link.trim(), product_class.trim(), div_price.trim(), div_name.trim()].join(",");
+    let line_data = [link.trim(), container_class.trim(), price_class.trim(), name_class.trim()].join(",");
     let _ = writeln!(data_file, "{:}", line_data);
     println!("new site to scrape has been added");
 }
