@@ -21,7 +21,7 @@ pub fn read_saved_data() -> Vec<Vec<String>> {
     return saved_data;
 }
 
-pub fn create_file(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()> {
+pub fn save_scraped_data(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()> {
     let mut path_int = 1;
     while Path::new(
         &[path_int.to_string(), String::from("csv")]
@@ -47,7 +47,7 @@ pub fn create_file(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()>
     Ok(())
 }
 
-pub fn delete_site_scrape() -> std::io::Result<()> {
+pub fn _delete_site_scrape() -> std::io::Result<()> {
     println!("Choose a site to delete");
 
     let mut data_file = get_data_file();
@@ -59,7 +59,7 @@ pub fn delete_site_scrape() -> std::io::Result<()> {
     Ok(())
 }
 
-pub fn create_new_site_scrape() {
+pub fn _create_new_site_scrape() {
     println!("enter new site to scrape");
     let mut link = String::new();
     io::stdin().read_line(&mut link).expect("Error from getting site link");

@@ -1,5 +1,4 @@
-use csv::StringRecord;
-use scraper::{ElementRef, Html, Selector, selector};
+use scraper::{ElementRef, Html, Selector};
 
 pub async fn scrape_site(search_data: Vec<String>) -> (Vec<String>, Vec<i32>) {
     let html = get_pages_html(&search_data[0]).await.unwrap();
@@ -11,19 +10,17 @@ pub async fn scrape_site(search_data: Vec<String>) -> (Vec<String>, Vec<i32>) {
 
     let links_to_check = get_links(document, &search_data[1]);
 
-    println!("{:?}", links_to_check);
-
+    let link_amount = links_to_check.len();
+    let mut i = 1;
     for link in links_to_check {
-        println!("{:?}", link);
+        println!("{}/{}, {:?}", i, link_amount, link);
+        i += 1;
         let html = get_pages_html(&[&search_data[0], link.as_str()].join("/")).await.unwrap();
         let document = Html::parse_document(&html);
         let title = get_title(&document, &search_data[3]);
         let price = find_price(&document, &search_data[2]);
 
         if title == "null" || price == -1 {continue;}
-        
-        println!("{:?}", title);
-        println!("{}", price);
 
         product_names.push(title);
         product_prices.push(price);
@@ -76,8 +73,6 @@ pub fn find_links_in_container(document: &Html, selector: &Selector) -> Vec<Stri
     for container in document.select(&selector) {
         found_links = get_link_from_element(found_links, container);
     }
-
-    println!("{:?}", found_links);
 
     return found_links;
 }
