@@ -1,4 +1,4 @@
-use std::{fs::{File, OpenOptions}, io::{self, Read, Write}, path::Path, vec};
+use std::{fs::{File, OpenOptions, read}, io::{self, Read, Write}, path::Path, vec};
 
 pub fn read_saved_data() -> Vec<Vec<String>> {
     let mut data_file = get_data_file();
@@ -67,9 +67,9 @@ pub fn create_new_site_scrape() {
         println!("empty link");
     }
     println!("enter div class to look for all products");
-    let mut div_element = String::new();
-    io::stdin().read_line(&mut div_element).expect("Error from getting div element");
-    if div_element.len() <= 1 {
+    let mut product_class = String::new();
+    io::stdin().read_line(&mut product_class).expect("Error from getting div element");
+    if product_class.len() <= 1 {
         println!("empty div, all <a> will be searched");
     }
     println!("enter div class to find price");
@@ -84,26 +84,21 @@ pub fn create_new_site_scrape() {
     if div_name.len() <= 1 {
         println!("empty name, will find first <h1> text");
     }
-    println!("enter nickname for the scraper");
-    let mut nickname = String::new();
-    io::stdin().read_line(&mut nickname).expect("Error from getting div name");
-    if nickname.len() <= 1 {
-        println!("empty nickname, will use full link");
-    }
 
     let mut data_file = get_data_file();
 
-    let line_data = [nickname.trim(), link.trim(), div_element.trim(), div_price.trim(), div_name.trim()].join(",");
+    let line_data = [link.trim(), product_class.trim(), div_price.trim(), div_name.trim()].join(",");
     let _ = writeln!(data_file, "{:}", line_data);
     println!("new site to scrape has been added");
 }
 
 pub fn get_data_file() -> File {
-    let binding = String::from("scrape_data.txt");
+    let binding = String::from("saved_data.txt");
     let file_path = Path::new(&binding);
 
     if file_path.exists() {
         return OpenOptions::new().write(true).append(true).read(true).open(file_path).expect("file always will exsist");
     }
+
     return File::create(file_path).expect("will always make a new file");
 }
