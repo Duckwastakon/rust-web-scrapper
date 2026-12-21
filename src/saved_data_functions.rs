@@ -1,4 +1,4 @@
-use std::{fs::{self, File, OpenOptions}, io::{Read, Write}, path::Path};
+use std::{fs::{self, File, OpenOptions, create_dir_all}, io::{Read, Write}, path::Path};
 
 pub fn read_saved_data() -> Vec<Vec<String>> {
     let mut data_file = get_file("saved_data.txt");
@@ -21,30 +21,22 @@ pub fn read_saved_data() -> Vec<Vec<String>> {
     return saved_data;
 }
 
-pub fn save_scraped_data(titles: Vec<String>, prices: Vec<i32>) -> std::io::Result<()> {
-    let mut path_int = 1;
-    while Path::new(
-        &[path_int.to_string(), String::from("csv")]
-            .join(".")
-            .to_string(),
-    )
-    .exists()
-    {
-        path_int += 1;
-    }
+pub fn save_scraped_data(titles: Vec<String>, prices: Vec<i32>) {
+    let current_time: String = chrono::Local::now().to_rfc2822().split(' ').filter(|split_str| !split_str.contains("+")).collect();
+    println!("{:?}", current_time);
+    let file_path: String = [String::from("results/"), current_time, String::from(".csv")].join("");
 
-    let new_file = File::create(&[path_int.to_string(), String::from("csv")]
-            .join(".")
-            .to_string())?;
+    create_dir_all("results").unwrap();
+    let new_file = OpenOptions::new().write(true).append(true).create(true).open(file_path).unwrap();
+    
+    println!("{:?}", new_file);
 
     let mut csv_file = csv::Writer::from_writer(new_file);
-    csv_file.write_record(["Title", "Price"])?;
+    csv_file.write_record(["Title", "Price"]).unwrap();
 
     for i in 0..titles.len() {
-        csv_file.write_record([&titles[i], &prices[i].to_string()])?;
+        csv_file.write_record([&titles[i], &prices[i].to_string()]).unwrap();
     }
-    
-    Ok(())
 }
 
 pub fn create_new_site_scrape(link: String, container_class: String, name_class: String, price_class: String) {

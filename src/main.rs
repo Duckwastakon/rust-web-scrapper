@@ -1,4 +1,4 @@
-use egui::{FontFamily, FontId, TextStyle, Ui, ViewportBuilder};
+use egui::{Color32, FontFamily, FontId, TextStyle, TextWrapMode, Ui, ViewportBuilder};
 
 mod saved_data_functions;
 mod scraping_functions;
@@ -10,83 +10,121 @@ struct App {
     container_class: String,
     name_class: String,
     price_class: String,
+    current_page: String,
+    showing_export: bool,
+    scraping: bool,
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         set_ui_style(ui);
+        set_ui_visuals(ui);
 
         self.saved_data = saved_data_functions::read_saved_data();
 
-        ui.horizontal(|ui| {
-            ui.menu_button("menu", |ui| {
-                ui.label("text");
-                if ui.button("close").clicked() {
-                    ui.send_viewport_cmd(egui::ViewportCommand::Close);
-                }
+        egui::Panel::top("top panel").show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    if ui.button("home").clicked() {
+                        self.current_page = String::from("home");
+                    }
+                    if ui.button("results").clicked() {
+                        self.current_page = String::from("results");
+                    }
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("close").clicked() {
+                        ui.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    if ui.button("export data").clicked() {
+                        self.showing_export = true;
+                    }
+                });
             });
         });
 
-        ui.vertical_centered_justified(|ui| {
-            ui.heading("Welcome to the scraper 9000");
-            ui.collapsing("add new site to scrape", |ui| {
-                ui.vertical_centered_justified(|ui| {
-                    ui.label("sites url");
-                    ui.text_edit_singleline(&mut self.site_url);
-                    ui.label("all product container class");
-                    ui.text_edit_singleline(&mut self.container_class);
-                    ui.label("product name class");
-                    ui.text_edit_singleline(&mut self.name_class);
-                    ui.label("product price class");
-                    ui.text_edit_singleline(&mut self.price_class);
-                    ui.horizontal(|ui| {
-                        if ui.button("clear").clicked() {
-                            self.site_url.clear();
-                            self.container_class.clear();
-                            self.name_class.clear();
-                            self.price_class.clear();
-                        };
-                        if ui.button("save").clicked() {
-                            if self.site_url.len() <= 5
-                                || self.container_class.len() <= 0
-                                || self.name_class.len() <= 0
-                                || self.price_class.len() <= 0
+        if self.current_page == String::from("home") || self.current_page == String::new() {
+            egui::CentralPanel::default().show(ui, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
+                            ui.heading("Welcome to the product scraper");
+                            ui.collapsing("add new site to scrape", |ui| {
+                                ui.vertical_centered_justified(|ui| {
+                                    ui.label("sites url");
+                                    ui.text_edit_singleline(&mut self.site_url);
+                                    ui.label("all product container class");
+                                    ui.text_edit_singleline(&mut self.container_class);
+                                    ui.label("product name class");
+                                    ui.text_edit_singleline(&mut self.name_class);
+                                    ui.label("product price class");
+                                    ui.text_edit_singleline(&mut self.price_class);
+                                    ui.horizontal(|ui| {
+                                        if ui.button("clear").clicked() {
+                                            self.site_url.clear();
+                                            self.container_class.clear();
+                                            self.name_class.clear();
+                                            self.price_class.clear();
+                                        };
+                                        if ui.button("save").clicked() {
+                                            if self.site_url.len() <= 5
+                                                || self.container_class.len() <= 0
+                                                || self.name_class.len() <= 0
+                                                || self.price_class.len() <= 0
+                                            {
+                                                return;
+                                            }
+
+                                            saved_data_functions::create_new_site_scrape(
+                                                self.site_url.clone(),
+                                                self.container_class.clone(),
+                                                self.name_class.clone(),
+                                                self.price_class.clone(),
+                                            );
+
+                                            self.site_url.clear();
+                                            self.container_class.clear();
+                                            self.name_class.clear();
+                                            self.price_class.clear();
+                                        }
+                                    })
+                                });
+                            });
+                            ui.collapsing("saved sites to scrape", |ui| {
+                                for site in self.saved_data.clone() {
+                                    ui.horizontal(|ui| {
+                                        if ui.button("remove").clicked() {
+                                            saved_data_functions::delete_entry(&site[0]);
+                                        }
+                                        ui.label(&site[0]);
+                                    });
+                                }
+                            });
+                            if ui
+                                .add_sized([280.0, 40.0], egui::Button::new("scrape"))
+                                .clicked()
                             {
-                                return;
+                                if self.scraping {
+                                    return;
+                                }
+                                tokio::spawn(async move {
+                                    scrape().await;
+                                });
                             }
-
-                            saved_data_functions::create_new_site_scrape(
-                                self.site_url.clone(),
-                                self.container_class.clone(),
-                                self.name_class.clone(),
-                                self.price_class.clone(),
-                            );
-
-                            self.site_url.clear();
-                            self.container_class.clear();
-                            self.name_class.clear();
-                            self.price_class.clear();
-                        }
-                    })
-                });
-            });
-            ui.collapsing("saved sites", |ui| {
-                for site in self.saved_data.clone() {
-                    ui.horizontal(|ui| {
-                        if ui.button("remove").clicked() {
-                            saved_data_functions::delete_entry(&site[0]);
-                        }
-                        ui.label(&site[0]);
+                        });
                     });
-                }
             });
+        }
 
-            if ui.button("scrape").clicked() {
-                tokio::spawn(async move {
-                    scrape().await;
+        if self.showing_export {
+            egui::Window::new("Export").show(ui, |ui| {
+                egui::Panel::top("top panel").show(ui, |ui| {
+                    if ui.button("close").clicked() {
+                        self.showing_export = false;
+                    }
                 });
-            }
-        });
+                ui.label("exporting");
+            });
+        }
     }
 }
 
@@ -94,8 +132,8 @@ impl eframe::App for App {
 async fn main() -> Result<(), eframe::Error> {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
-            .with_resizable(true)
-            .with_inner_size([360.0, 180.0]),
+            .with_resizable(false)
+            .with_inner_size([800.0, 560.0]),
         ..Default::default()
     };
 
@@ -108,6 +146,7 @@ async fn main() -> Result<(), eframe::Error> {
 
 fn set_ui_style(ui: &mut Ui) {
     let style = ui.style_mut();
+    style.wrap_mode = Some(TextWrapMode::Truncate);
     style.text_styles = [
         (TextStyle::Heading, FontId::new(30.0, FontFamily::Monospace)),
         (TextStyle::Body, FontId::new(15.0, FontFamily::Monospace)),
@@ -117,13 +156,16 @@ fn set_ui_style(ui: &mut Ui) {
     .into();
 }
 
+fn set_ui_visuals(ui: &mut Ui) {
+    let ui_visuals = ui.visuals_mut();
+    ui_visuals.override_text_color = Some(Color32::from_rgb(255, 255, 255));
+}
+
 async fn scrape() {
     let gotten_info = saved_data_functions::read_saved_data();
 
     for data_line in gotten_info {
         let (product_names, product_prices) = scraping_functions::scrape_site(data_line).await;
-        if (saved_data_functions::save_scraped_data(product_names, product_prices)).is_ok() {
-            println!("csv file made succesfully")
-        }
+        saved_data_functions::save_scraped_data(product_names, product_prices)
     }
 }
