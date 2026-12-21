@@ -5,6 +5,7 @@ mod scraping_functions;
 
 #[derive(Default)]
 struct App {
+    saved_data: Vec<Vec<String>>,
     site_url: String,
     container_class: String,
     name_class: String,
@@ -14,6 +15,8 @@ struct App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         set_ui_style(ui);
+
+        self.saved_data = saved_data_functions::read_saved_data();
 
         ui.horizontal(|ui| {
             ui.menu_button("menu", |ui| {
@@ -25,6 +28,7 @@ impl eframe::App for App {
         });
 
         ui.vertical_centered_justified(|ui| {
+            ui.heading("Welcome to the scraper 9000");
             ui.collapsing("add new site to scrape", |ui| {
                 ui.vertical_centered_justified(|ui| {
                     ui.label("sites url");
@@ -43,6 +47,14 @@ impl eframe::App for App {
                             self.price_class.clear();
                         };
                         if ui.button("save").clicked() {
+                            if self.site_url.len() <= 5
+                                || self.container_class.len() <= 0
+                                || self.name_class.len() <= 0
+                                || self.price_class.len() <= 0
+                            {
+                                return;
+                            }
+
                             saved_data_functions::create_new_site_scrape(
                                 self.site_url.clone(),
                                 self.container_class.clone(),
@@ -58,8 +70,17 @@ impl eframe::App for App {
                     })
                 });
             });
+            ui.collapsing("saved sites", |ui| {
+                for site in self.saved_data.clone() {
+                    ui.horizontal(|ui| {
+                        if ui.button("remove").clicked() {
+                            saved_data_functions::delete_entry(&site[0]);
+                        }
+                        ui.label(&site[0]);
+                    });
+                }
+            });
 
-            ui.heading("this is the main page");
             if ui.button("scrape").clicked() {
                 tokio::spawn(async move {
                     scrape().await;
@@ -97,7 +118,6 @@ fn set_ui_style(ui: &mut Ui) {
 }
 
 async fn scrape() {
-    println!("scraping");
     let gotten_info = saved_data_functions::read_saved_data();
 
     for data_line in gotten_info {

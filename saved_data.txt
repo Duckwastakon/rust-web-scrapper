@@ -1,2 +1,0 @@
-https://books.toscrape.com/,col-md-9,price_color,product_main
-aaa,bbb,ddd,ccc

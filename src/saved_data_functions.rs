@@ -1,7 +1,7 @@
-use std::{fs::{File, OpenOptions, read}, io::{self, Read, Write}, path::Path, vec};
+use std::{fs::{self, File, OpenOptions}, io::{Read, Write}, path::Path};
 
 pub fn read_saved_data() -> Vec<Vec<String>> {
-    let mut data_file = get_data_file();
+    let mut data_file = get_file("saved_data.txt");
 
     let mut content = String::new();
     data_file.read_to_string(&mut content).unwrap();
@@ -47,33 +47,36 @@ pub fn save_scraped_data(titles: Vec<String>, prices: Vec<i32>) -> std::io::Resu
     Ok(())
 }
 
-pub fn _delete_site_scrape() -> std::io::Result<()> {
-    println!("Choose a site to delete");
-
-    let mut data_file = get_data_file();
-
-    let mut file_to_string = String::new();
-    data_file.read_to_string(&mut file_to_string)?;
-
-    println!("{}", file_to_string);
-    Ok(())
-}
-
 pub fn create_new_site_scrape(link: String, container_class: String, name_class: String, price_class: String) {
-    let mut data_file = get_data_file();
+    let mut data_file = get_file("saved_data.txt");
 
     let line_data = [link.trim(), container_class.trim(), price_class.trim(), name_class.trim()].join(",");
-    let _ = writeln!(data_file, "{:}", line_data);
-    println!("new site to scrape has been added");
+    writeln!(data_file, "{:}", line_data).unwrap();
 }
 
-pub fn get_data_file() -> File {
-    let binding = String::from("saved_data.txt");
+pub fn get_file(file_name: &str) -> File {
+    let binding = String::from(file_name);
     let file_path = Path::new(&binding);
 
     if file_path.exists() {
-        return OpenOptions::new().write(true).append(true).read(true).open(file_path).expect("file always will exsist");
+        return OpenOptions::new().write(true).append(true).read(true).open(file_path).unwrap();
     }
 
     return File::create(file_path).expect("will always make a new file");
+}
+
+pub fn delete_entry(entry_name: &str) {
+    let mut data_file = get_file("saved_data.txt");
+    let mut temp_file = get_file("saved_data.txt.temp");
+
+    let mut data_string = String::new();
+    data_file.read_to_string(&mut data_string).unwrap();
+
+    for line in data_string.lines() {
+        if line.split(",").next().unwrap() == entry_name {continue;}
+
+        writeln!(temp_file, "{:}", line).unwrap();
+    }
+
+    fs::rename("saved_data.txt.temp", "saved_data.txt").unwrap();
 }
