@@ -12,7 +12,8 @@ struct App {
     price_class: String,
     current_page: String,
     showing_export: bool,
-    scraping: bool,
+    scraping: Option<tokio::task::JoinHandle<()>>,
+    scrape_progress: f32,
 }
 
 impl eframe::App for App {
@@ -21,6 +22,13 @@ impl eframe::App for App {
         set_ui_visuals(ui);
 
         self.saved_data = saved_data_functions::read_saved_data();
+        if self.scraping.is_some() {
+            self.scrape_progress += 0.001 * (1.0 - self.scrape_progress);
+            ui.request_repaint();
+        }else if self.scrape_progress < 1.0 {
+            self.scrape_progress += 0.01;
+            ui.request_repaint();
+        }
 
         egui::Panel::top("top panel").show(ui, |ui| {
             ui.horizontal(|ui| {
@@ -47,71 +55,82 @@ impl eframe::App for App {
             egui::CentralPanel::default().show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-                            ui.heading("Welcome to the product scraper");
-                            ui.collapsing("add new site to scrape", |ui| {
-                                ui.vertical_centered_justified(|ui| {
-                                    ui.label("sites url");
-                                    ui.text_edit_singleline(&mut self.site_url);
-                                    ui.label("all product container class");
-                                    ui.text_edit_singleline(&mut self.container_class);
-                                    ui.label("product name class");
-                                    ui.text_edit_singleline(&mut self.name_class);
-                                    ui.label("product price class");
-                                    ui.text_edit_singleline(&mut self.price_class);
-                                    ui.horizontal(|ui| {
-                                        if ui.button("clear").clicked() {
-                                            self.site_url.clear();
-                                            self.container_class.clear();
-                                            self.name_class.clear();
-                                            self.price_class.clear();
-                                        };
-                                        if ui.button("save").clicked() {
-                                            if self.site_url.len() <= 5
-                                                || self.container_class.len() <= 0
-                                                || self.name_class.len() <= 0
-                                                || self.price_class.len() <= 0
-                                            {
-                                                return;
-                                            }
-
-                                            saved_data_functions::create_new_site_scrape(
-                                                self.site_url.clone(),
-                                                self.container_class.clone(),
-                                                self.name_class.clone(),
-                                                self.price_class.clone(),
-                                            );
-
-                                            self.site_url.clear();
-                                            self.container_class.clear();
-                                            self.name_class.clear();
-                                            self.price_class.clear();
+                        ui.heading("Welcome to the product scraper");
+                        ui.collapsing("add new site to scrape", |ui| {
+                            ui.vertical_centered_justified(|ui| {
+                                ui.label("sites url");
+                                ui.text_edit_singleline(&mut self.site_url);
+                                ui.label("all product container class");
+                                ui.text_edit_singleline(&mut self.container_class);
+                                ui.label("product name class");
+                                ui.text_edit_singleline(&mut self.name_class);
+                                ui.label("product price class");
+                                ui.text_edit_singleline(&mut self.price_class);
+                                ui.horizontal(|ui| {
+                                    if ui.button("clear").clicked() {
+                                        self.site_url.clear();
+                                        self.container_class.clear();
+                                        self.name_class.clear();
+                                        self.price_class.clear();
+                                    };
+                                    if ui.button("save").clicked() {
+                                        if self.site_url.len() <= 5
+                                            || self.container_class.len() <= 0
+                                            || self.name_class.len() <= 0
+                                            || self.price_class.len() <= 0
+                                        {
+                                            return;
                                         }
-                                    })
+
+                                        saved_data_functions::create_new_site_scrape(
+                                            self.site_url.clone(),
+                                            self.container_class.clone(),
+                                            self.name_class.clone(),
+                                            self.price_class.clone(),
+                                        );
+
+                                        self.site_url.clear();
+                                        self.container_class.clear();
+                                        self.name_class.clear();
+                                        self.price_class.clear();
+                                    }
+                                })
+                            });
+                        });
+                        ui.collapsing("saved sites to scrape", |ui| {
+                            for site in self.saved_data.clone() {
+                                ui.horizontal(|ui| {
+                                    if ui.button("remove").clicked() {
+                                        saved_data_functions::delete_entry(&site[0]);
+                                    }
+                                    ui.label(&site[0]);
                                 });
-                            });
-                            ui.collapsing("saved sites to scrape", |ui| {
-                                for site in self.saved_data.clone() {
-                                    ui.horizontal(|ui| {
-                                        if ui.button("remove").clicked() {
-                                            saved_data_functions::delete_entry(&site[0]);
-                                        }
-                                        ui.label(&site[0]);
-                                    });
-                                }
-                            });
+                            }
+                        });
+
+                        if self
+                            .scraping
+                            .as_ref()
+                            .is_some_and(|task| task.is_finished())
+                        {
+                            self.scraping = None;
+                        }
+
+                        if !self.scraping.is_some() && self.scrape_progress >= 1.0 {
                             if ui
                                 .add_sized([280.0, 40.0], egui::Button::new("scrape"))
                                 .clicked()
                             {
-                                if self.scraping {
-                                    return;
-                                }
-                                tokio::spawn(async move {
+                                self.scrape_progress = 0.0;
+                                self.scraping = Some(tokio::spawn(async move {
                                     scrape().await;
-                                });
+                                }))
                             }
-                        });
+                        } else {
+                            ui.add(egui::ProgressBar::new(self.scrape_progress));
+                        }
                     });
+                });
             });
         }
 

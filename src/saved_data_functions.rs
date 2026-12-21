@@ -23,13 +23,10 @@ pub fn read_saved_data() -> Vec<Vec<String>> {
 
 pub fn save_scraped_data(titles: Vec<String>, prices: Vec<i32>) {
     let current_time: String = chrono::Local::now().to_rfc2822().split(' ').filter(|split_str| !split_str.contains("+")).collect();
-    println!("{:?}", current_time);
     let file_path: String = [String::from("results/"), current_time, String::from(".csv")].join("");
 
     create_dir_all("results").unwrap();
     let new_file = OpenOptions::new().write(true).append(true).create(true).open(file_path).unwrap();
-    
-    println!("{:?}", new_file);
 
     let mut csv_file = csv::Writer::from_writer(new_file);
     csv_file.write_record(["Title", "Price"]).unwrap();
